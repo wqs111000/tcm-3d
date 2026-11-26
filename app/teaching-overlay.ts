@@ -80,7 +80,8 @@ export function createTeachingOverlay(scene:T.Scene,useBaked=true){
   anchored=true;
  };
  const update=(s:SimulationState,amount:number,camera:T.Camera,width:number,height:number)=>{
-  root.visible=amount<.002;pain.update(s,root.visible&&s.pickMode!=='anatomy');dots.visible=s.showPoints;meridianRoot.visible=!!s.showMeridians&&s.pickMode!=='anatomy';for(const line of meridianRoot.children)line.visible=!s.meridianFilter||s.meridianFilter==='all'||line.userData.meridian===s.meridianFilter;const target=getTarget(s);contact.visible=!!target;
+  root.visible=amount<.002;pain.update(s,root.visible&&s.pickMode!=='anatomy');dots.visible=s.showPoints;meridianRoot.visible=!!s.showMeridians&&s.pickMode!=='anatomy';for(const line of meridianRoot.children)line.visible=!s.meridianFilter||s.meridianFilter==='all'||line.userData.meridian===s.meridianFilter;const target=s.studyOnly?null:getTarget(s);contact.visible=!!target;
+  if(s.studyOnly)for(const instrument of instruments.values())instrument.visible=false;
   for(const dot of markers){const selected=dot.userData.point===s.pointCode&&(dot.userData.side===s.side||POINT_BY_CODE.get(s.pointCode??'')?.midline);const meridian=POINT_BY_CODE.get(dot.userData.point)!.meridianId;dot.visible=!s.meridianFilter||s.meridianFilter==='all'||meridian===s.meridianFilter;dot.material=selected?activeMat:pointMaterials.get(meridian)??normalMat;dot.scale.setScalar(selected?1.35:1);}
   label.hidden=!target||!root.visible;
   if(s.tool!=='scraper'||s.elapsed===0){trailCount=0;previousStroke.set(Infinity,Infinity,Infinity);trail.forEach(mesh=>mesh.visible=false);}
