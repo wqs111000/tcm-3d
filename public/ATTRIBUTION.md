@@ -11,6 +11,8 @@ BodyParts3D, © The Database Center for Life Science licensed under CC Attributi
 
 Adaptations: axes and units converted from millimeters/Z-up to meters/Y-up; translated to rest at the stage; geometry simplified using meshoptimizer with 0.2% relative error limit per structure; normals quantized to signed 16-bit; packed into binary chunks; curated display system groupings and colors. The source contains 2,234 individual OBJ meshes; all remain represented. The combined hierarchy contains 3,432 named FMA concepts, which may reference multiple meshes. Original source identity is preserved in the manifest.
 
+Local learning edition: 33 shoulder and cervical meshes use the topology and normals from the official BodyParts3D 4.0 IS-A OBJ archive without the viewer's second simplification pass. The same axis and unit conversion and signed 16-bit normal storage apply. The subscapularis is grouped with muscle. The rest of the atlas, including the skin mesh used by the acupoint layer, retains its existing geometry. This change improves visual fidelity to the reference meshes. It does not establish clinical accuracy. See `scripts/restore-shoulder-detail.py` for the import.
+
 Source OBJ comments mention an older CC BY-SA 2.1 Japan license. The official current database license linked above supersedes that legacy text and explicitly permits redistribution and adaptation under CC BY 4.0.
 
 BodyParts3D represents an adult male reference anatomy based on TARO MRI and anatomical illustration refinements. It is not a complete model of every possible human anatomical structure or variation. This interface is educational and is not a clinical tool.
