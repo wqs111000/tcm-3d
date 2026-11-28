@@ -31,11 +31,11 @@ try {
   const bundlePath = join(temporaryDir, 'entry.mjs');
   const bundle = await build({
     stdin: {
-      contents: "export {createTeachingOverlay} from './app/teaching-overlay'; export {softenPelvicSurface} from './app/teaching-skin'; export {POINTS,TOOLS,pointTarget,initialSimulation} from './app/teaching'; export {PAIN_CASES,matchPainRegion} from './app/pain-relations';",
+      contents: "export {visibleAcupoint} from './app/acupoint-visibility'; export {createTeachingOverlay} from './app/teaching-overlay'; export {softenPelvicSurface} from './app/teaching-skin'; export {POINTS,TOOLS,pointTarget,initialSimulation} from './app/teaching'; export {PAIN_CASES,matchPainRegion} from './app/pain-relations';",
       resolveDir: project, sourcefile: 'validate-teaching-entry.ts', loader: 'ts',
     },
     bundle: true, platform: 'node', format: 'esm', target: 'node22',
-    external: ['three'], outfile: bundlePath, write: false, logLevel: 'silent',
+    mainFields: ['module', 'main'], external: ['three'], outfile: bundlePath, write: false, logLevel: 'silent',
   });
   await writeFile(bundlePath, bundle.outputFiles[0].contents);
   Object.defineProperty(globalThis, 'document', {
@@ -45,7 +45,7 @@ try {
       return {className: '', hidden: false, style: {}, dataset: {}, textContent: '', setAttribute() {}, remove() {}};
     }},
   });
-  const {createTeachingOverlay, softenPelvicSurface, POINTS, TOOLS, pointTarget, initialSimulation,PAIN_CASES,matchPainRegion} = await import(pathToFileURL(bundlePath));
+  const {visibleAcupoint, createTeachingOverlay, softenPelvicSurface, POINTS, TOOLS, pointTarget, initialSimulation,PAIN_CASES,matchPainRegion} = await import(pathToFileURL(bundlePath));
   const camera = new T.PerspectiveCamera(34, 1.6, 0.005, 100);
   camera.position.set(0, 0.85, 4);
   camera.lookAt(0, 0.85, 0);
@@ -366,6 +366,18 @@ try {
   skin.updateMatrixWorld(true);
   const anchoredScene = new T.Scene(), anchored = createTeachingOverlay(anchoredScene);
   anchored.anchor(skin);
+  await test('逐侧检查聚焦视线，识别当前手部网格遮挡的商阳', () => {
+    const camera = new T.PerspectiveCamera(34, 1, .005, 100);
+    const controls = {target: new T.Vector3(), update() { camera.lookAt(this.target); camera.updateMatrixWorld(); }};
+    const hidden = [];
+    for (const [index, marker] of anchored.markers.entries()) {
+      const {point: code, side} = marker.userData;
+      const sim = state({studyOnly: true, pointCode: code, side, focus: index + 1});
+      assert.ok(anchored.focus(sim, camera, controls, 0));
+      if (!visibleAcupoint(geometry, camera.position, marker.position, anchored.resolvePoint(code, side).normal)) hidden.push(code + '/' + side);
+    }
+    assert.deepEqual(hidden, ['LI1/1', 'LI1/-1']);
+  });
   const positions = geometry.getAttribute('position'), indices = geometry.index;
   const triangle = new T.Triangle(), closest = new T.Vector3(), vertexA = new T.Vector3(), vertexB = new T.Vector3(), vertexC = new T.Vector3();
   const readTriangle = face => {
@@ -453,6 +465,9 @@ try {
   });
 
   await test('中线负侧选择仍使用唯一中线吸附结果', () => {
+    const sim = state({studyOnly: true, pointCode: 'CV12', side: -1});
+    anchored.update(sim, 0, camera, 390, 844);
+    assert.ok(anchored.markers.find(dot => dot.userData.point === 'CV12').scale.x > 1);
     for (const point of POINTS.filter(point => point.midline)) {
       assert.deepEqual(anchored.getTarget(state({pointCode: point.code, side: -1})), anchored.getTarget(state({pointCode: point.code, side: 1})));
     }

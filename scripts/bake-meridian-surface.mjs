@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import {build} from 'esbuild';
 import * as T from 'three';
-await build({stdin:{contents:"export {createTeachingOverlay} from './app/teaching-overlay';export {softenPelvicSurface} from './app/teaching-skin';",resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'esm',external:['three'],outfile:'.bake-meridians.mjs'});
+await build({stdin:{contents:"export {createTeachingOverlay} from './app/teaching-overlay';export {softenPelvicSurface} from './app/teaching-skin';",resolveDir:process.cwd(),loader:'ts'},bundle:true,platform:'node',format:'esm',mainFields:['module','main'],external:['three'],outfile:'.bake-meridians.mjs'});
 globalThis.document={createElement:()=>({style:{},setAttribute(){}})};
 const {createTeachingOverlay,softenPelvicSurface}=await import('../.bake-meridians.mjs');
 const a=JSON.parse(fs.readFileSync('public/models/atlas.json')),p=a.parts.find(p=>p.id==='FJ2810'),b=fs.readFileSync('public/'+a.chunks[p.chunk].url),buffer=b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength);

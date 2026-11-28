@@ -1,3 +1,4 @@
+import {visibleAcupoint} from './acupoint-visibility';
 import baked from './meridian-surface.json';
 import {createPainOverlay} from './pain-overlay';
 import * as T from 'three';
@@ -11,6 +12,7 @@ export function createTeachingOverlay(scene:T.Scene,useBaked=true){
  const sphere=new T.SphereGeometry(.0042,14,10);
  const normalMat=new T.MeshStandardMaterial({color:'#4e958b',emissive:'#24463e',emissiveIntensity:.15,roughness:.3});
  const activeMat=new T.MeshStandardMaterial({color:'#e9ae58',emissive:'#b17830',emissiveIntensity:.4,roughness:.3});
+ const mutedMat=new T.MeshStandardMaterial({color:'#ada499',roughness:.85});
  const markers:T.Mesh[]=[];
  for(const point of POINTS.filter(p=>!p.surfaceUnavailable))for(const side of point.midline?[1]:[1,-1]){
   const dot=new T.Mesh(sphere,normalMat);dot.userData={point:point.code,side};dot.position.fromArray(pointTarget(point.code,side as 1|-1).position);dots.add(dot);markers.push(dot);
@@ -80,9 +82,24 @@ export function createTeachingOverlay(scene:T.Scene,useBaked=true){
   anchored=true;
  };
  const update=(s:SimulationState,amount:number,camera:T.Camera,width:number,height:number)=>{
-  root.visible=amount<.002;pain.update(s,root.visible&&s.pickMode!=='anatomy');dots.visible=s.showPoints;meridianRoot.visible=!!s.showMeridians&&s.pickMode!=='anatomy';for(const line of meridianRoot.children)line.visible=!s.meridianFilter||s.meridianFilter==='all'||line.userData.meridian===s.meridianFilter;const target=s.studyOnly?null:getTarget(s);contact.visible=!!target;
+  root.visible=amount<.002;pain.update(s,root.visible&&s.pickMode!=='anatomy');dots.visible=s.showPoints;meridianRoot.visible=!!s.showMeridians&&s.pickMode!=='anatomy';const target=s.studyOnly?null:getTarget(s);contact.visible=!!target;
   if(s.studyOnly)for(const instrument of instruments.values())instrument.visible=false;
-  for(const dot of markers){const selected=dot.userData.point===s.pointCode&&(dot.userData.side===s.side||POINT_BY_CODE.get(s.pointCode??'')?.midline);const meridian=POINT_BY_CODE.get(dot.userData.point)!.meridianId;dot.visible=!s.meridianFilter||s.meridianFilter==='all'||meridian===s.meridianFilter;dot.material=selected?activeMat:pointMaterials.get(meridian)??normalMat;dot.scale.setScalar(selected?1.35:1);}
+  const selectedPoint = POINT_BY_CODE.get(s.pointCode ?? '');
+  const selectedSide = selectedPoint?.midline ? 1 : s.side;
+  const focusMeridian = s.studyOnly ? selectedPoint?.meridianId : undefined;
+  for(const line of meridianRoot.children){
+   const meridian=line.userData.meridian;
+   line.visible=!s.meridianFilter || s.meridianFilter==='all' || meridian===s.meridianFilter;
+   ((line as T.LineSegments).material as T.LineBasicMaterial).opacity=focusMeridian && meridian!==focusMeridian ? .16 : .7;
+  }
+  for(const dot of markers){
+   const meridian=POINT_BY_CODE.get(dot.userData.point)!.meridianId;
+   const selected=dot.userData.point===s.pointCode && dot.userData.side===selectedSide;
+   const muted=focusMeridian && meridian!==focusMeridian;
+   dot.visible=!s.meridianFilter || s.meridianFilter==='all' || meridian===s.meridianFilter;
+   dot.material=selected ? activeMat : muted ? mutedMat : pointMaterials.get(meridian) ?? normalMat;
+   dot.scale.setScalar(selected ? 1.35 : muted ? .78 : 1);
+  }
   label.hidden=!target||!root.visible;
   if(s.tool!=='scraper'||s.elapsed===0){trailCount=0;previousStroke.set(Infinity,Infinity,Infinity);trail.forEach(mesh=>mesh.visible=false);}
   trailRoot.visible=s.effects&&!!target;trailMaterial.opacity=.10+s.amplitude*.08;
@@ -105,10 +122,26 @@ export function createTeachingOverlay(scene:T.Scene,useBaked=true){
   const targetPosition=new T.Vector3().fromArray(target.position);
   const candidates=[n.clone(),new T.Vector3(n.x*.3,.15,1).normalize(),new T.Vector3(n.x*.3,.15,-1).normalize(),new T.Vector3(0,.1,1).normalize()];
   // A medial point's outward normal can aim through the opposite limb. Keep the selected surface visible.
-  if(skinSurface)for(const direction of candidates){ray.set(targetPosition.clone().addScaledVector(direction,.65),direction.clone().negate());ray.far=.68;const hit=ray.intersectObject(skinSurface,false)[0];if(!hit||hit.point.distanceTo(targetPosition)<.012){n.copy(direction);break;}}
-  controls.target.copy(targetPosition);camera.position.copy(controls.target).addScaledVector(n,.65);controls.update();return true;
+  let distance=.65;
+  if(s.studyOnly && s.pointCode && skinSurface){
+   const normal=new T.Vector3().fromArray(target.normal);
+   const marker=targetPosition.clone().addScaledVector(normal,.003);
+   candidates.push(normal);
+   // Seek a clear view around overhanging limbs and between fingers before moving closer.
+   for(let i=0;i<32;i++){
+    const y=1-(i+.5)/16, radius=Math.sqrt(1-y*y), angle=i*2.399963;
+    candidates.push(new T.Vector3(radius*Math.cos(angle),y,radius*Math.sin(angle)));
+   }
+   const eye=new T.Vector3();
+   for(const range of [.65,.32,.15,.075]){
+    const visible=candidates.find(direction=>visibleAcupoint(skinSurface!.geometry,
+     eye.copy(targetPosition).addScaledVector(direction,range),marker,target.normal));
+    if(visible){n.copy(visible);distance=range;break;}
+   }
+  }else if(skinSurface)for(const direction of candidates){ray.set(targetPosition.clone().addScaledVector(direction,.65),direction.clone().negate());ray.far=.68;const hit=ray.intersectObject(skinSurface,false)[0];if(!hit||hit.point.distanceTo(targetPosition)<.012){n.copy(direction);break;}}
+  controls.target.copy(targetPosition);camera.position.copy(controls.target).addScaledVector(n,distance);controls.update();return true;
  };
 
  const getDraggables=(tool:ToolId)=>{const meshes:T.Object3D[]=[];instruments.get(tool)?.traverseVisible(o=>{if(o instanceof T.Mesh)meshes.push(o);});return meshes;};
- return {root,markers,label,anchor,update,focus,getTarget,getDraggables,snapTarget,exportSurface:()=>({points:[...surface].map(([key,target])=>({key,target})),paths:meridianRoot.children.map(o=>({id:o.userData.meridian as string,vertices:Array.from(((o as T.LineSegments).geometry.getAttribute('position').array))}))}),dispose:()=>{pain.dispose();pointMaterials.forEach(m=>m.dispose());meridianRoot.children.forEach(o=>{const l=o as T.LineSegments;l.geometry.dispose();(l.material as T.Material).dispose();});}};
+ return {root,markers,label,resolvePoint,anchor,update,focus,getTarget,getDraggables,snapTarget,exportSurface:()=>({points:[...surface].map(([key,target])=>({key,target})),paths:meridianRoot.children.map(o=>({id:o.userData.meridian as string,vertices:Array.from(((o as T.LineSegments).geometry.getAttribute('position').array))}))}),dispose:()=>{pain.dispose();mutedMat.dispose();pointMaterials.forEach(m=>m.dispose());meridianRoot.children.forEach(o=>{const l=o as T.LineSegments;l.geometry.dispose();(l.material as T.Material).dispose();});}};
 }
