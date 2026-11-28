@@ -5,6 +5,15 @@ const filename=process.argv[2]??'atlas.json';
 const base=new URL('../public/models/',import.meta.url),atlas=JSON.parse(fs.readFileSync(new URL(filename,base)));
 assert.equal(atlas.parts.length,2234);assert.equal(atlas.concepts.length,3432);
 const ids=new Set(atlas.parts.map(p=>p.id));assert.equal(ids.size,2234);
+const names = JSON.parse(fs.readFileSync(new URL('../app/part-names.zh.json', import.meta.url)));
+assert.deepEqual(new Set(Object.keys(names)), ids, 'Chinese names must cover the atlas');
+for (const part of atlas.parts) {
+ const label = names[part.id];
+ assert.ok(/\p{Script=Han}/u.test(label) && !/[a-z]|第$/i.test(label), part.id + ': ' + label);
+ for (const [side, word] of [['left', '左'], ['right', '右']]) {
+  if (part.name.toLowerCase().startsWith(side + ' ')) assert.ok(label.includes(word), part.name + ': ' + label);
+ }
+}
 const files = atlas.chunks.map(chunk => {
  const read = url => fs.readFileSync(new URL(url.split('/').pop(), base));
  const buffer = read(chunk.url);

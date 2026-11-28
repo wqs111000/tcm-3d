@@ -51,3 +51,7 @@ This is a reference assembly with whole-body surface and selected organs, includ
 穴位名称与编号采用 GB/T 12346—2021（362 穴，含 GV24+ 印堂）。标准文本本身的权利归属发布机构，本项目仅使用其名称与编号体系。
 
 全部坐标标记 `reviewed: false`，是教学显示用的工程值，未经执业医师逐穴校核，不代表标准取穴精度。复用者请保留这一限制说明。
+
+## 中文结构名称
+
+本地中文名称表取自 [undergravity/human-atlas 的中英术语表](https://github.com/undergravity/human-atlas/blob/main/app/dict.json)，按本图谱的结构编号匹配，沿用部位课程名称，并订正了部分眼球、血管和足部结构译名。原项目采用 [MIT 许可](https://github.com/undergravity/human-atlas/blob/main/LICENSE)。
