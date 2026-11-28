@@ -1,5 +1,3 @@
-import {useEffect, useRef, useState} from 'react';
-import {X} from 'lucide-react';
 import type {View} from './anatomy';
 
 type Lesson = {title: string; ids: string[]; text: string; view?: View};
@@ -14,7 +12,7 @@ type Region = {
  sources: Source[];
 };
 
-const regions: Region[] = [
+export const regions: Region[] = [
  {
   name: '肩颈',
   lessons: [
@@ -104,66 +102,24 @@ const regions: Region[] = [
  },
 ];
 
-export function RegionGuide({open, onClose, onShow}: {
- open: boolean;
- onClose: () => void;
- onShow: (lesson: Lesson, region: string) => void;
-}) {
- const dialog = useRef<HTMLDialogElement>(null);
- const [regionIndex, setRegionIndex] = useState(0);
- const [lessonIndex, setLessonIndex] = useState(0);
- const region = regions[regionIndex];
- const lesson = region.lessons[lessonIndex];
-
- useEffect(() => {
-  const element = dialog.current;
-  if (open && !element?.open) element?.showModal();
-  if (!open && element?.open) element.close();
- }, [open]);
-
- const close = () => {
-  dialog.current?.close();
-  onClose();
- };
-
- return <dialog ref={dialog} className="study-dialog region-guide" aria-labelledby="region-title" onCancel={event => {
-  event.preventDefault();
-  close();
- }}>
-  <div className="study-dialog-heading">
-   <h2 id="region-title">酸痛与恢复</h2>
-   <button className="study-button" type="button" onClick={close} aria-label="关闭专题"><X aria-hidden="true" size={20}/></button>
-  </div>
-  <div className="study-options region-selector" role="group" aria-label="选择部位">
-   {regions.map((item, index) => <button key={item.name} aria-pressed={index === regionIndex} onClick={() => {
-    setRegionIndex(index);
-    setLessonIndex(0);
-   }}>{item.name}</button>)}
-  </div>
-  <h3>在 3D 中认识{region.name}</h3>
-  <div className="study-options" role="group" aria-label="选择解剖结构">
-   {region.lessons.map((item, index) => <button key={item.title} aria-pressed={index === lessonIndex}
-    onClick={() => setLessonIndex(index)}>{item.title}</button>)}
-  </div>
-  <div className="study-detail">
-   <p>{lesson.text}</p>
-   <button className="study-button study-primary" onClick={() => {
-    close();
-    onShow(lesson, region.name);
-   }}>在 3D 中观察{lesson.title}</button>
-  </div>
-  <h3>认识酸痛</h3><p>{region.context}</p>
-  <div className="study-note region-note"><h3>什么时候就医</h3><p>{region.seekCare}</p>
+export function RegionGuide({region}: {region: Region}) {
+ return <article className="region-guide" aria-labelledby="region-title">
+  <h3 id="region-title">{region.name}的日常护理</h3>
+  <p>{region.context}</p>
+  <div className="study-note region-note"><h4>什么时候就医</h4><p>{region.seekCare}</p>
    <p>症状加重、反复或一直没有改善时，建议由医生或物理治疗师评估。</p>
   </div>
-  <h3>轻柔按摩</h3><p>{region.massage}</p>
-  <h3>逐步恢复活动</h3><p>{region.activity}</p>
+  <details className="region-guide-disclosure"><summary>轻柔按摩</summary><p>{region.massage}</p>
+   <p>按摩可能短期缓解部分疼痛。目前证据不足以支持用按摩修复受损组织。</p>
+  </details>
+  <details className="region-guide-disclosure"><summary>逐步恢复活动</summary><p>{region.activity}</p></details>
 
-  <p>按摩对部分疼痛可能有短期缓解作用。目前证据不足以支持用按摩修复肌腱、关节或其他受损组织。</p>
+  <details className="region-guide-disclosure"><summary>资料来源</summary>
   <ul className="region-sources">
    {[...region.sources, {label: 'NCCIH 按摩的证据与风险', url: 'https://www.nccih.nih.gov/health/massage-therapy-what-you-need-to-know'}].map(source =>
     <li key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.label}</a></li>,
    )}
   </ul>
- </dialog>;
+  </details>
+ </article>;
 }

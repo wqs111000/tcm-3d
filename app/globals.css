@@ -68,18 +68,18 @@ html:has(.study), body:has(.study), #root:has(.study) {
  min-height: 100%;
  overflow: visible;
  overscroll-behavior: auto;
- background: #edf3f4;
+ background: #eef4f3;
 }
 .study {
  --study-ink: #142e36;
  --study-muted: #48616a;
  --study-accent: #116653;
  --study-accent-hover: #0a5142;
- --study-line: #cfdfdf;
+ --study-line: #cfdfdc;
  --study-paper: #fff;
  --study-tint: #f1f7f6;
  --study-radius: 16px;
- max-width: 1320px;
+ max-width: 1500px;
  margin: auto;
  padding: calc(12px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
   calc(24px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
@@ -103,29 +103,23 @@ html:has(.study), body:has(.study), #root:has(.study) {
  gap: 10px;
 }
 .study-header {
- padding: clamp(14px, 3vw, 30px);
- border-radius: var(--study-radius);
- color: #fff;
- background:
-  repeating-linear-gradient(90deg, transparent 0 31px, #a5e1e318 31px 32px),
-  linear-gradient(110deg, #102e37, #185458);
+ padding: 12px 0;
+ border-bottom: 1px solid var(--study-line);
 }
 .study-brand {justify-content: start; min-width: 0}
 .study-brand-icon {
  display: grid;
  place-items: center;
- width: 48px;
- height: 48px;
+ width: 44px;
+ height: 44px;
  flex: none;
- border: 1px solid #a0e7dc70;
+ border: 1px solid #9dc5b9;
  border-radius: 12px;
- color: #a7f0e2;
- background: #ffffff10;
+ color: var(--study-accent);
+ background: #dfede8;
 }
-.study-header h1 {font-size: clamp(22px, 4vw, 37px); line-height: 1.15; margin: 0; text-wrap: balance}
-.study-header p {font-size: 13px; margin: 6px 0 0; color: #d0e7e7}
-.study-help {font-size: 13px; color: var(--study-muted); margin: 6px 0 0}
-.study-button, .study-nav button, .study-camera button, .study-sides button, .study-return, .study-options button {
+.study-header h1 {font-size: clamp(21px, 3vw, 32px); line-height: 1.15; margin: 0; text-wrap: balance}
+.study-button, .study-nav button, .study-camera button, .study-sides button {
  display: inline-flex;
  align-items: center;
  justify-content: center;
@@ -140,27 +134,31 @@ html:has(.study), body:has(.study), #root:has(.study) {
  font-weight: 650;
  touch-action: manipulation;
 }
-.study-button, .study-return {white-space: nowrap}
+.study-button {white-space: nowrap}
 .study-button svg, .study-nav svg, .study-camera svg {flex: none}
-.study-header .study-button {background: #ffffff10; color: #fff; border-color: #a0e7dc70}
 .study :focus-visible {outline: 2px solid #0078bd; outline-offset: 2px}
-.study-header :focus-visible {outline-color: #b8f5ff}
 .study-nav {
  display: grid;
  grid-template-columns: repeat(3, minmax(0, 1fr));
- gap: 5px;
+ gap: 8px;
  margin: 12px 0;
- padding: 5px;
- background: var(--study-paper);
- border: 1px solid var(--study-line);
- border-radius: 13px;
 }
-.study-nav button {border-color: transparent; font-size: clamp(12px, 3.3vw, 15px); padding-inline: 3px}
-.study [aria-pressed=true], .study .study-primary {background: var(--study-accent); color: #fff; border-color: var(--study-accent)}
+.study-nav button {
+ justify-content: center;
+ min-height: 52px;
+ padding: 6px;
+ border-radius: 10px;
+ font-size: clamp(13px, 3.65vw, 16px);
+}
+.study-nav-icon {display: grid; place-items: center; flex: none}
+.study-nav-copy {min-width: 0; text-align: start}
+.study-nav-copy strong {display: block; font-weight: 700}
+.study-nav-copy small {display: none}
+.study-nav button, .study-camera button, .region-parts button {transition: none}
+.study button[aria-pressed=true] {background: var(--study-accent); color: #fff; border-color: var(--study-accent)}
 @media (hover: hover) {
- .study button:not(.study-header button, [aria-pressed=true], .study-primary):hover, .study-return:hover {background: #e4f2ef}
- .study .study-header button:hover {background: #ffffff26}
- .study button[aria-pressed=true]:hover, .study .study-primary:hover {background: var(--study-accent-hover)}
+ .study button:not([aria-pressed=true]):hover {background: #e4f2ef}
+ .study button[aria-pressed=true]:hover {background: var(--study-accent-hover)}
  .study-layers label:hover {background: var(--study-tint)}
 }
 .study-layout {display: grid; gap: 12px; align-items: start}
@@ -174,7 +172,11 @@ html:has(.study), body:has(.study), #root:has(.study) {
 .study-view-heading {padding: 10px 14px}
 .study-view-heading h2 {margin: 0; font-size: 16px}
 .study-view-heading span {text-align: right; color: var(--study-muted); font-size: 13px}
-.study-stage {position: relative; height: clamp(236px, 44svh, 610px); background: #e8efef}
+.study-stage {
+ position: relative;
+ height: clamp(225px, 41svh, 510px);
+ background: radial-gradient(ellipse at 48% 36%, #f6f8f5 3%, #e4ebe8 65%, #cddbd6);
+}
 .study-stage .scene {position: absolute; inset: 0}
 .study-loading {
  position: absolute;
@@ -189,8 +191,10 @@ html:has(.study), body:has(.study), #root:has(.study) {
 .study-loading progress, .study input[type=checkbox] {accent-color: var(--study-accent)}
 .study-camera {display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 8px; gap: 4px}
 .study-camera button {padding-inline: 2px; font-size: 13px}
-.study-view > .study-help {text-align: center; margin: 0 4px 10px; font-size: 12px}
-.study-panel {padding: clamp(14px, 2vw, 20px)}
+.study-panel {padding: clamp(15px, 2vw, 25px); scroll-margin-top: 12px}
+.study-view {scroll-margin-top: 12px}
+.study-panel-heading {display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px}
+.study .study-panel-heading h2 {margin: 0}
 .study-panel h2 {margin: 0 0 8px; font-size: 20px}
 .study-layers {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin-top: 12px}
 .study-layers label, .study-meridian {min-height: 44px; display: flex; align-items: center; gap: 6px; font-size: 14px; cursor: pointer}
@@ -218,11 +222,25 @@ html:has(.study), body:has(.study), #root:has(.study) {
  padding: 8px;
  font-size: 16px;
 }
+.study-search {
+ display: flex;
+ align-items: center;
+ gap: 5px;
+ padding-inline-start: 10px;
+ border: 1px solid #a9c0c3;
+ border-radius: 8px;
+}
+.study-search svg {flex: none; color: var(--study-muted)}
+.study-search:focus-within {outline: 2px solid #0078bd; outline-offset: 2px}
+.study .study-search input {min-width: 0; border: 0; padding-inline: 4px}
+.study .study-search input:focus-visible {outline: none}
+.study-search input::-webkit-search-cancel-button {appearance: none}
+.study-search .study-button {border: 0; min-width: 44px}
+.study-results-count {font-size: 13px; color: var(--study-muted); margin: 8px 0; font-variant-numeric: tabular-nums}
 .study-results {list-style: none; margin: 4px 0; padding: 4px; max-height: 290px; overflow: auto}
 .study-results li {content-visibility: auto; contain-intrinsic-block-size: auto 44px}
 .study-results button {display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; width: 100%; min-height: 44px; padding: 6px 9px; border-radius: 7px; border-bottom: 1px solid var(--study-line)}
 .study-results span {font-size: 13px}
-.study-lesson {display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-top: 1px solid var(--study-line); font-size: 14px}
 .study-dialog {
  width: min(640px, calc(100% - 28px));
  max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
@@ -240,22 +258,132 @@ html:has(.study), body:has(.study), #root:has(.study) {
 .study-dialog-heading .study-button {min-width: 44px}
 .study-dialog h3 {font-size: 16px; margin: 16px 0 4px}
 .study-dialog p {font-size: 14px; margin: 6px 0 12px}
-.study-dialog .region-note h3 {margin-top: 0}
-.study-dialog .region-note p:last-child {margin-bottom: 0}
-.study-options {display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0}
-.region-selector {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 14px}
 .region-sources {font-size: 14px; margin-bottom: 0}
 .region-sources a {display: inline-block; padding-block: 5px}
 @media (max-width: 360px) {
- .study-brand-icon, .study-nav svg {display: none}
+ .study-nav-icon svg {width: 15px; height: 15px}
+ .study-brand-icon {width: 36px; height: 36px}
+ .study-brand-icon svg {width: 20px}
  .study-header .study-button {padding-inline: 7px; font-size: 13px}
 }
-@media (min-width: 520px) {
- .region-selector {grid-template-columns: repeat(3, minmax(0, 1fr))}
- .study-nav {max-width: 550px}
+@media (min-width: 600px) {
+ .study-nav button {justify-content: start; padding: 12px 14px; gap: 10px; min-height: 65px}
+ .study-nav-icon {width: 34px; height: 34px; background: var(--study-tint); border-radius: 8px}
+ .study-nav button[aria-pressed=true] .study-nav-icon {background: #ffffff22}
+ .study-nav-copy small {display: block; font-size: 12px; font-weight: 450; color: var(--study-muted)}
+ .study-nav button[aria-pressed=true] small {color: #e0f3ed}
 }
 @media (min-width: 850px) {
  .study {padding-inline: 24px}
- .study-layout {grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 16px}
- .study-stage {height: clamp(370px, 63vh, 720px)}
+ .study-layout {grid-template-columns: minmax(0, 1.45fr) minmax(350px, 1fr); gap: 18px}
+ .study-stage {height: clamp(365px, 56vh, 655px)}
+ .study-header {padding-block: 14px}
+}
+@media (min-width: 1000px) and (min-height: 780px) {
+ .study-view {position: sticky; top: 12px}
+}
+
+.region-part-selector {margin-top: 16px}
+.region-part-selector h3, .region-guide h3 {font-size: 15px; margin: 0 0 6px}
+.region-parts {display: flex; flex-wrap: wrap; gap: 6px}
+.region-parts .study-button {white-space: normal; text-align: start; font-size: 13px}
+.region-guide {margin-top: 16px; border-top: 1px solid var(--study-line); padding-top: 14px}
+.region-guide p {font-size: 15px; line-height: 1.65; margin: 4px 0 10px}
+.region-guide .region-note h4 {margin: 0 0 4px; font-size: 14px}
+.region-guide .region-note p:last-child {margin-bottom: 0}
+.region-guide-disclosure {border-top: 1px solid var(--study-line)}
+.region-guide-disclosure summary {padding: 12px 0; min-height: 44px; cursor: pointer; font-weight: 650; font-size: 14px}
+.region-sources a {color: var(--study-accent-hover); text-decoration: underline}
+.study-zoom, .lesson-pager {display: flex; align-items: center}
+.study-zoom {
+ position: absolute;
+ inset: auto 10px 10px auto;
+ flex-direction: column;
+ border: 1px solid #bccdc6;
+ border-radius: 12px;
+ background: #fafcfb;
+ box-shadow: 0 3px 10px #193e3614;
+}
+.study-zoom button, .lesson-pager button {
+ display: grid;
+ place-items: center;
+ width: 44px;
+ height: 44px;
+ border-radius: 10px;
+ color: var(--study-accent-hover);
+ touch-action: manipulation;
+}
+.study-zoom button + button {border-top: 1px solid var(--study-line)}
+.lesson-pager {border: 1px solid var(--study-line); border-radius: 11px; background: white}
+.lesson-pager button + button {border-inline-start: 1px solid var(--study-line)}
+.study-camera {background: #fafcfb; border-block-start: 1px solid var(--study-line)}
+.study-camera button {border-color: transparent; background: transparent}
+.study-camera button:last-child {border-inline-start-color: var(--study-line)}
+.study-camera button[aria-pressed=true] {background: #dcebe4; color: var(--study-accent-hover); border-color: transparent}
+.study-panel-heading h2 {letter-spacing: -.025em}
+
+@media (max-width: 599px) {
+ .study {padding-top: max(4px, env(safe-area-inset-top))}
+ .study-header {padding-block: 5px; border-bottom: 0}
+ .study-header .study-button {border: 0; background: transparent}
+ .study-brand-icon {width: 36px; height: 36px; background: var(--study-accent); color: white; border: 0; border-radius: 10px}
+ .study-nav {gap: 2px; margin: 4px 0 10px; padding: 3px; border: 1px solid var(--study-line); border-radius: 12px; background: #e6eeea}
+ .study-nav button {min-height: 44px; border: 0; background: transparent; gap: 5px}
+ .study-view-heading {padding: 9px 14px}
+ .study-field input, .study-field select {font-size: 16px}
+}
+
+@media (orientation: landscape) and (min-width: 640px) and (max-width: 849px) and (max-height: 520px) {
+ .study-layout {grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr)}
+ .study-view {position: sticky; top: 0}
+ .study-stage {height: 50svh}
+ .study-nav-copy small {display: none}
+ .study-nav button {min-height: 44px; padding: 4px 10px}
+}
+
+.study-empty-model {position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; color: var(--study-muted); font-size: 15px}
+.layer-status {font-size: 13px; color: var(--study-muted); font-variant-numeric: tabular-nums}
+.study-camera {border-radius: 0 0 var(--study-radius) var(--study-radius)}
+.anatomy-layout .study-detail {display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px}
+@media (max-width: 849px) and (orientation: portrait) {
+ .study-layout {gap: 0}
+ .study-layout .study-view {border-radius: var(--study-radius) var(--study-radius) 0 0; border-bottom: 0; box-shadow: none}
+ .study-layout .study-camera {border-radius: 0}
+ .study-layout .study-panel {border-radius: 0 0 var(--study-radius) var(--study-radius); padding: 12px}
+ .anatomy-layout .study-panel-heading h2 {font-size: 17px}
+ .anatomy-layout .study-layers {
+  max-height: clamp(120px, 22svh, 220px);
+  overflow-y: auto;
+  padding: 4px;
+  margin: 4px -4px -4px;
+  scrollbar-width: thin;
+ }
+}
+
+.atlas-filters {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px}
+.atlas-filters .study-field {min-width: 0; margin: 0; font-weight: 650}
+.atlas-filters label:has(> select) {position: relative}
+.atlas-filters label:has(> select)::after {
+ content: "";
+ position: absolute;
+ right: 13px;
+ bottom: 19px;
+ width: 7px;
+ height: 7px;
+ border: solid var(--study-muted);
+ border-width: 0 1.5px 1.5px 0;
+ transform: rotate(45deg);
+ pointer-events: none;
+}
+.atlas-filters select {appearance: none; min-width: 0; height: 46px; padding-inline-end: 28px}
+.point-options {display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0 8px}
+.point-layout .study-note {margin: 0 0 6px; padding: 7px 10px; font-size: 13px}
+.study-camera button {white-space: nowrap}
+.lesson-reading {margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--study-tint)}
+.lesson-reading p {margin-top: 6px; font-size: 15px; line-height: 1.55}
+.lesson-step {display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--study-muted)}
+.study-highlight {color: var(--study-accent-hover); font-weight: 650}
+@media (max-width: 849px) and (orientation: portrait) {
+ .study-layout:not(.anatomy-layout) .study-panel {max-height: clamp(210px, 40svh, 430px); overflow: auto; scrollbar-width: thin}
+ .point-layout .study-results {max-height: none; overflow: visible}
 }
