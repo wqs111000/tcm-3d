@@ -86,6 +86,15 @@ def layout(page, width, shots=None):
         baseline = metrics if baseline is None else baseline
         assert metrics == baseline, f"Model or toolbar shifted in {name} at {width}px"
         assert page.evaluate("document.documentElement.scrollWidth") == width, name
+        if name == "经穴图谱":
+            group = page.get_by_role("group", name="经穴显示选项")
+            line = group.get_by_role("checkbox", name="显示经脉体表示意线")
+            names = group.get_by_role("checkbox", name="显示穴名")
+            left, right = line.bounding_box(), names.bounding_box()
+            assert left["x"] + left["width"] < right["x"] and abs(left["y"]-right["y"]) < 1
+            assert left["y"] < boxes[0]["y"]
+            if width < 600:
+                assert 44 <= boxes[1]["height"] <= 47
         if shots:
             page.screenshot(path=shots / f"{width}-{index + 1}.png", full_page=True)
 
@@ -117,6 +126,19 @@ def points(page):
     mode(page, "经穴图谱")
     search = page.get_by_role("searchbox", name="搜索穴位")
     results = page.get_by_role("list", name="穴位搜索结果")
+    overview = page.locator(".acupoint-name:visible")
+    expect(overview.first).to_be_visible()
+    labels = overview.evaluate_all("""nodes => nodes.map(n => n.getBoundingClientRect().toJSON())""")
+    for i, rect in enumerate(labels):
+        for other in labels[:i]:
+            assert (rect["right"] <= other["left"] or other["right"] <= rect["left"] or
+                    rect["bottom"] <= other["top"] or other["bottom"] <= rect["top"]), "Overlapping acupoint names"
+    name = overview.first.text_content()
+    page.mouse.click(labels[0]["x"] + labels[0]["width"]/2, labels[0]["y"] + 9)
+    expect(page.locator(".acupoint-name.is-selected:visible")).to_have_text(name)
+    expect(overview).to_have_count(1)
+    page.get_by_role("button", name="全身", exact=True).click()
+    expect(page.locator(".acupoint-ring")).to_be_hidden()
     search.fill("xyz-没有结果")
     expect(page.get_by_text("没有匹配的穴位。")).to_be_visible()
     page.get_by_role("button", name="清空搜索").click()
@@ -128,6 +150,15 @@ def points(page):
     expect(page.get_by_role("heading", name="肩井 · GB21")).to_be_visible()
     page.get_by_role("button", name="人体右侧").click()
     expect(page.get_by_role("button", name="人体右侧")).to_have_attribute("aria-pressed", "true")
+    selected = page.locator(".acupoint-name.is-selected:visible")
+    expect(selected).to_have_text("肩井")
+    expect(selected).to_have_attribute("data-side", "-1")
+    toggle = page.get_by_role("checkbox", name="显示穴名")
+    toggle.uncheck()
+    expect(overview).to_have_count(0)
+    expect(page.locator(".acupoint-ring")).to_be_visible()
+    toggle.check()
+    expect(selected).to_have_text("肩井")
     close_up = settled_frame(page)
     page.get_by_role("combobox", name="经脉").select_option("GB")
     expect(page.get_by_role("heading", name="肩井 · GB21")).to_have_count(0)
@@ -135,6 +166,103 @@ def points(page):
     page.get_by_role("button", name="清空搜索").click()
     expect(results.get_by_role("listitem")).to_have_count(44)
     page.get_by_role("checkbox", name="显示经脉体表示意线").check()
+
+
+def tap_focus(page, shots=None):
+    canvas = page.locator(".study-stage canvas")
+    def tap_at(x, y):
+        box = canvas.bounding_box()
+        canvas.tap(position={"x": x * box["width"], "y": y * box["height"]})
+
+    mode(page, "人体解剖")
+    page.get_by_role("button", name="正面", exact=True).tap()
+    before = settled_frame(page)
+    box = canvas.bounding_box()
+    # Anatomical left is on the viewer's right in the front view.
+    canvas.tap(position={"x": box["width"]/2 + box["height"]*.052, "y": box["height"]*.59})
+    label = canvas.locator("..").locator(".anatomy-part-name")
+    expect(label).to_have_text("左股骨")
+    expect(label).to_be_visible()
+    if shots:
+        page.locator(".study-view").screenshot(path=shots / f"{page.viewport_size['width']}-femur.png")
+    expect(page.locator("#study-panel .study-detail")).to_have_count(0)
+    expect(page.get_by_role("button", name="单独观察")).to_have_count(0)
+    assert not same_render(page, before, settled_frame(page))
+    center = canvas.bounding_box()
+    x, y = center["x"] + center["width"]/2, center["y"] + center["height"]/2
+    page.mouse.move(x,y)
+    page.mouse.down()
+    page.mouse.move(x+90,y+18,steps=4)
+    page.mouse.up()
+    page.get_by_role("button", name="全身", exact=True).tap()
+    expect(label).to_have_count(0)
+    assert same_render(page, before, settled_frame(page))
+    tap_at(.5, .11)
+    expect(label).to_be_visible()
+    assert all(not c.isascii() or not c.isalpha() for c in label.inner_text())
+    page.get_by_role("button", name="全身", exact=True).tap()
+
+    mode(page, "经穴图谱")
+    toggle = page.get_by_role("checkbox", name="显示穴名")
+    toggle.uncheck()
+    page.get_by_role("combobox", name="经脉").select_option("LU")
+    before = settled_frame(page)
+    tap_at(.5, .27)  # Chest, between visible point markers.
+    assert not same_render(page, before, settled_frame(page))
+    expect(page.locator(".study-detail h3")).to_have_count(0)
+    page.get_by_role("button", name="全身", exact=True).tap()
+    assert same_render(page, before, settled_frame(page))
+    page.reload()
+    mode(page, "经穴图谱")
+    expect(toggle).not_to_be_checked()
+    toggle.check()
+    search = page.get_by_role("searchbox", name="搜索穴位")
+    search.fill("CV12")
+    page.locator(".study-results button").click()
+    expect(page.locator(".acupoint-name.is-selected:visible")).to_have_text("中脘")
+    page.get_by_role("button", name="背面", exact=True).tap()
+    expect(page.locator(".acupoint-view-status")).to_have_text("中脘 · 当前视角受遮挡")
+    expect(page.locator(".acupoint-ring")).to_be_hidden()
+    search.fill("LI1")
+    page.get_by_role("button", name="商阳 LI1 · 手阳明大肠经", exact=True).click()
+    expect(page.locator(".acupoint-view-status")).to_have_text("商阳 · 当前视角受遮挡")
+
+
+def fullscreen_model(page):
+    panel = page.locator("#study-model")
+    canvas = panel.locator("canvas")
+    for name in MODES:
+        mode(page, name)
+        before = canvas.bounding_box()
+        if name == "部位图谱":
+            panel.get_by_role("button", name="放大模型").click()
+            page.mouse.move(0, 0)  # Exclude the zoom button hover colour from the frame comparison.
+            zoomed = settled_frame(page)
+        panel.get_by_role("button", name="全屏显示").click()
+        close = panel.get_by_role("button", name="退出全屏")
+        expect(close).to_be_visible()
+        frame(page)
+        assert panel.evaluate("""el => Math.abs(el.getBoundingClientRect().height - innerHeight) < 2
+            && Math.abs(el.getBoundingClientRect().width - innerWidth) < 2""")
+        assert canvas.bounding_box()["height"] > before["height"]
+        expect(panel.get_by_role("button", name="全身", exact=True)).to_be_in_viewport()
+        if name == "经穴图谱":
+            panel.get_by_role("checkbox", name="显示经脉体表示意线").check()
+        close.click()
+        expect(panel.get_by_role("button", name="全屏显示")).to_be_visible()
+        frame(page)
+        assert abs(canvas.bounding_box()["height"] - before["height"]) < 1
+        if name == "部位图谱":
+            assert same_render(page, zoomed, settled_frame(page)), "Fullscreen lost the regional close-up"
+    # Exercise the in-page fallback used by mobile browsers without the API.
+    page.evaluate("Object.defineProperty(document, 'fullscreenEnabled', {configurable:true, value:false})")
+    try:
+        panel.get_by_role("button", name="全屏显示").click()
+        expect(panel.get_by_role("button", name="退出全屏")).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(panel.get_by_role("button", name="全屏显示")).to_be_focused()
+    finally:
+        page.evaluate("delete document.fullscreenEnabled")
 
 
 def regional(page):
@@ -218,6 +346,9 @@ def mobile_reader(page, shots=None):
     page.get_by_role("button", name="肩井 GB21 · 足少阳胆经").tap()
     assert not same_render(page, before_point, frame(page)), "Point selection should reposition the model"
     expect(page.get_by_role("heading", name="肩井 · GB21")).to_be_visible()
+    expect(page.locator(".acupoint-name.is-selected:visible")).to_have_text("肩井")
+    if shots:
+        page.locator(".study-view").screenshot(path=shots / f"{page.viewport_size['width']}-point-focus.png")
     expect(canvas).to_be_in_viewport(ratio=.98)
     expect(page.get_by_role("link", name="查看模型 ↑")).to_have_count(0)
     expect(page.get_by_role("heading", name="肩井 · GB21")).to_be_in_viewport()
@@ -293,7 +424,7 @@ def main():
         browser = (playwright.webkit.launch() if options.browser == "webkit" else
                    playwright.chromium.launch(channel="chrome", args=["--enable-unsafe-swiftshader"]))
         try:
-            sizes = [(1440, 900, False), (390, 844, True), (320, 640, True), (844, 390, True)]
+            sizes = [(1440, 900, False), (390, 844, True), (525, 668, True), (320, 640, True), (844, 390, True)]
             for width, height, mobile in sizes:
                 page = browser.new_page(viewport={"width": width, "height": height}, is_mobile=mobile, has_touch=mobile)
                 errors = []
@@ -304,11 +435,15 @@ def main():
                     disclosures(page, options.browser)
                     anatomy(page)
                     points(page)
+                if width in (390, 525):
+                    tap_focus(page, options.screenshots)
                 if width == 390:
                     regional(page)
                 if width in (320, 390):
                     mobile_reader(page, options.screenshots)
                 layout(page, width, options.screenshots)
+                if width in (320, 525, 1440):
+                    fullscreen_model(page)
                 assert not errors, errors
                 page.close()
                 print(f"Passed: {width}×{height}")

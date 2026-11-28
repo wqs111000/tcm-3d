@@ -7,17 +7,22 @@ import {RoomEnvironment} from 'three/examples/jsm/environments/RoomEnvironment.j
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {createExplosionLayout} from './explosion-layout';
 import {decodeModelResponse} from './model-download';
+import {organColors, softTissue, tissueTexture} from './organ-materials';
 import {PointerTap} from './pointer-tap';
+import {visibleAcupoint} from './acupoint-visibility';
+import {createAcupointLabels} from './acupoint-labels';
 import {createTeachingOverlay} from './teaching-overlay';
 import {installSurfaceToolInput} from './surface-tool-input';
 import type {SimulationState,SurfaceTarget,ToolDragPhase} from './teaching';
-import {SYSTEMS,type Atlas,type SceneState} from './anatomy';
+import {partNames, SYSTEMS,type Atlas,type Part,type SystemId,type SceneState} from './anatomy';
 export interface CameraActions {zoom: (factor: number) => void}
-interface Props {ref?:Ref<CameraActions>;atlas:Atlas;state:SceneState;onSelect:(id:string)=>void;onProgress:(n:number)=>void;onError:(s:string)=>void;simulation:SimulationState;onPoint:(code:string,side:1|-1)=>void;onSurface:(target:SurfaceTarget)=>void;onToolDrag:(target:SurfaceTarget|null,phase:ToolDragPhase)=>void}
-export default function AnatomyScene({ref,atlas,state,onSelect,onProgress,onError,simulation,onPoint,onSurface,onToolDrag}:Props){
+interface Props {selectedPart?:Part;ref?:Ref<CameraActions>;atlas:Atlas;state:SceneState;onSelect:(id:string)=>void;onProgress:(n:number)=>void;onError:(s:string)=>void;simulation:SimulationState;onPoint:(code:string,side:1|-1)=>void;onSurface:(target:SurfaceTarget)=>void;onBodyFocus?:()=>void;onToolDrag:(target:SurfaceTarget|null,phase:ToolDragPhase)=>void}
+export default function AnatomyScene({ref,atlas,state,selectedPart,onSelect,onProgress,onError,simulation,onPoint,onSurface,onBodyFocus,onToolDrag}:Props){
  const zoomAction=useRef<CameraActions['zoom'] | null>(null);
  useImperativeHandle(ref, () => ({zoom: factor => zoomAction.current?.(factor)}), []);
  const host=useRef<HTMLDivElement>(null),latest=useRef(state),select=useRef(onSelect);
+ const partLabel=useRef<HTMLSpanElement>(null);
+ const bodyFocus=useRef(onBodyFocus);bodyFocus.current=onBodyFocus;
  const sim=useRef(simulation),pointSelect=useRef(onPoint),surfaceSelect=useRef(onSurface),toolDrag=useRef(onToolDrag);
  latest.current=state;select.current=onSelect;sim.current=simulation;pointSelect.current=onPoint;surfaceSelect.current=onSurface;toolDrag.current=onToolDrag;
  useEffect(()=>{
@@ -69,11 +74,23 @@ export default function AnatomyScene({ref,atlas,state,onSelect,onProgress,onErro
   const ring=new T.Mesh(new T.RingGeometry(.63,.632,128),new T.MeshBasicMaterial({color:0x8c969f,transparent:true,opacity:.4,side:T.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.001;scene.add(ring);
   const innerRing=new T.Mesh(new T.RingGeometry(.55,.551,128),new T.MeshBasicMaterial({color:0xa4aeb8,transparent:true,opacity:.16,side:T.DoubleSide}));innerRing.rotation.x=-Math.PI/2;innerRing.position.y=.001;scene.add(innerRing);
   const teaching=createTeachingOverlay(scene);el.appendChild(teaching.label);
+  const names=studyMode ? createAcupointLabels(el,teaching.markers,teaching.resolvePoint) : null;
   const effect={target:{value:new T.Vector3(100,100,100)},normal:{value:new T.Vector3(0,0,1)},deform:{value:0},activity:{value:0},mark:{value:0},color:{value:new T.Color('#5c9c91')},tool:{value:0},time:{value:0},tangent:{value:new T.Vector3(1,0,0)},bitangent:{value:new T.Vector3(0,1,0)}};
   let lastSimulation:SimulationState|null=null;
   let overlayReady = false;
   const width=T.MathUtils.ceilPowerOfTwo(atlas.parts.length),data=new Float32Array(width*4),partTexture=new T.DataTexture(data,width,1,T.RGBAFormat,T.FloatType);partTexture.needsUpdate=true;
   const selectedData=new Uint8Array(width*4),selectionTexture=new T.DataTexture(selectedData,width,1);selectionTexture.needsUpdate=true;
+  const tissueGrain = studyMode ? tissueTexture() : null;
+  if (studyMode) {
+   const colors = organColors(atlas);
+   const swatches = new Map(SYSTEMS.map(s => [s.id,s.color]));
+   const color = new T.Color();
+   atlas.parts.forEach((p,i) => {
+    color.set(colors.get(p.id) ?? swatches.get(p.system)!);
+    // The red channel handles selection. Store linear RGB in the unused channels.
+    selectedData.set([color.r,color.g,color.b].map(v => Math.round(v*255)),i*4+1);
+   });
+  }
   const materials:T.Material[]=[],geometries:T.BufferGeometry[]=[],pickers:(T.Mesh|undefined)[]=[],centers=atlas.parts.map(p=>new T.Vector3().fromArray(p.bounds[0]).add(new T.Vector3().fromArray(p.bounds[1])).multiplyScalar(.5));
   const batches:{mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>;indices:number[]}[]=[];
   const offsets:T.Vector3[]=[],bounds=atlas.parts.map(p=>new T.Box3(new T.Vector3().fromArray(p.bounds[0]),new T.Vector3().fromArray(p.bounds[1])));
@@ -110,12 +127,14 @@ export default function AnatomyScene({ref,atlas,state,onSelect,onProgress,onErro
    skeletal: .77, muscular: .49, integumentary: .72, connective: .58,
    arterial: .44, venous: .44, cardiac: .47, nervous: .64,
   };
-  const materialFor=(system:string)=>{
+  const materialFor=(system:SystemId)=>{
    const m=new T.MeshStandardMaterial({color:system==='integumentary'?'#cda78e':SYSTEMS.find(s=>s.id===system)?.color??'#aebbb8',metalness:system==='integumentary'?0:.08,roughness:system==='integumentary'?.7:.53,side:T.DoubleSide,transparent:false,opacity:1,depthWrite:true});
    if(studyMode){
     m.metalness=0;
     m.roughness=tissueRoughness[system] ?? .55;
-    m.envMapIntensity=.55;
+    const isOrgan = softTissue.has(system);
+    m.envMapIntensity=isOrgan ? .34 : .55;
+    if (isOrgan) m.roughness=system==='cardiac' || system==='urinary' ? .4 : .48;
     m.onBeforeCompile=shader=>{
      transformAtlasVertices(shader);
      shader.uniforms.selectionState={value:selectionTexture};
@@ -123,8 +142,28 @@ export default function AnatomyScene({ref,atlas,state,onSelect,onProgress,onErro
      shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>', 'partSelected = texture2D(selectionState, stateUv).r;\n#include <project_vertex>');
      shader.fragmentShader='varying float partSelected;\n'+shader.fragmentShader;
      shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.57, 0.42), partSelected * 0.65);`);
+      ${isOrgan
+       ? 'diffuseColor.rgb *= 1.0 + partSelected * 0.33;'
+       : 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.57, 0.42), partSelected * 0.65);'}`);
+     if (isOrgan) {
+      shader.uniforms.tissueGrain={value:tissueGrain};
+      const varyings='varying vec3 organColor; varying vec3 tissuePosition;\n';
+      shader.vertexShader=varyings+shader.vertexShader.replace('partSelected = texture2D(selectionState, stateUv).r;', `
+       vec4 partStyle = texture2D(selectionState, stateUv);
+       organColor = partStyle.gba;
+       partSelected = partStyle.r;
+       tissuePosition = position;`);
+      shader.fragmentShader=varyings+'uniform sampler2D tissueGrain;\n'+shader.fragmentShader;
+      shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+       vec2 grainUV = vec2(dot(tissuePosition, vec3(.83,.37,.45)), dot(tissuePosition,vec3(-.24,.91,.34)));
+       float mottling = texture2D(tissueGrain,grainUV * .9).r - .5;
+       float grain = texture2D(tissueGrain,grainUV * 9.).r - .5;
+       diffuseColor.rgb = organColor * (1. + mottling * .14 + grain * .06);`);
+      shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+       roughnessFactor = clamp(roughnessFactor + grain * .09, .28, .7);`);
+     }
     };
+    m.customProgramCacheKey=()=>isOrgan ? 'study-organ' : 'study-anatomy';
     materials.push(m);
     return m;
    }
@@ -178,19 +217,30 @@ export default function AnatomyScene({ref,atlas,state,onSelect,onProgress,onErro
    lastState=null;loaded++;onProgress(Math.round(loaded/atlas.chunks.length*100));dirty=true;
   };
   (async()=>{try{let cursor=0;await Promise.all(Array.from({length:3},async()=>{while(cursor<atlas.chunks.length){const i=cursor++;await loadChunk(i);}}));if(!disposed){ready=true;dirty=true;}}catch(e){if(!disposed)onError(e instanceof Error?e.message:'Could not load the anatomy.');}})();
+  let inspectingBody = false;
+  const fittedEye=new T.Vector3(), fittedTarget=new T.Vector3();
   const fit=(view:string,extent=0)=>{
+   inspectingBody = false;
+   // Flush pending drag and pan deltas before assigning the requested camera pose.
+   if (controls.enableDamping) {
+    controls.enableDamping = false;
+    controls.update();
+    controls.enableDamping = true;
+   }
+   camera.clearViewOffset();
    const study=sim.current.studyOnly,aspect=camera.aspect,mobile=el.clientWidth<768||(el.clientWidth<=1100&&el.clientHeight<=500),reserved=study?24:el.clientWidth>el.clientHeight?110:220,normalDistance=mobile||study?Math.max(1.85*el.clientHeight/Math.max(150,el.clientHeight-reserved),.8/aspect)/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2))):4;
    const reservedHeight=mobile?reserved:270;const availableAspect=Math.max(.35,(el.clientWidth-(mobile?40:340))/Math.max(160,el.clientHeight-reservedHeight));const atlasDistance=Math.max(packingHeight,packingWidth/availableAspect)/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2)))*(el.clientHeight/Math.max(160,el.clientHeight-reservedHeight))*1.08;
    const distance=T.MathUtils.lerp(normalDistance,Math.max(.2,atlasDistance),extent);if(extent>.8)view='front';
    const direction=view==='front'?new T.Vector3(0,.02,1):view==='back'?new T.Vector3(0,.02,-1):view==='side'?new T.Vector3(1,.02,0):new T.Vector3(.35,.06,1).normalize();
    controls.target.set(extent>.1&&el.clientWidth>767?-packingWidth*.12:0,extent>.1||mobile||study?.85:.68,0);camera.position.copy(controls.target).addScaledVector(direction,distance);controls.update();dirty=true;
+   fittedEye.copy(camera.position);
+   fittedTarget.copy(controls.target);
   };
   const resize = () => {
    const {clientWidth: w, clientHeight: h} = el;
    if (!w || !h) return;
    layoutKey = '';
    lastState = null;
-   if (latest.current.isolate) lastIsolate = '';
    const compact = w < 768 || h < 600;
    const pixelLimit = studyMode && compact ? Math.sqrt(1_000_000 / (w * h)) : compact ? 1.5 : 2;
    renderer.setPixelRatio(Math.min(devicePixelRatio, 2, pixelLimit));
@@ -198,7 +248,12 @@ export default function AnatomyScene({ref,atlas,state,onSelect,onProgress,onErro
    camera.updateProjectionMatrix();
    renderer.setSize(w, h);
    // Resizing the reading pane must preserve the selected point's close-up.
-   if (!studyMode || !sim.current.pointCode) fit(latest.current.view, amount);
+   const atOverview = fittedEye.distanceToSquared(camera.position)<1e-8 && fittedTarget.distanceToSquared(controls.target)<1e-8;
+   const shouldRefit = !studyMode || (atOverview && !inspectingBody && !sim.current.pointCode);
+   if (shouldRefit) {
+    if (latest.current.isolate) lastIsolate = '';
+    else fit(latest.current.view, amount);
+   }
    dirty = true;
   };
   const observer = new ResizeObserver(resize);
@@ -206,19 +261,91 @@ export default function AnatomyScene({ref,atlas,state,onSelect,onProgress,onErro
   const skinIndex=atlas.parts.findIndex(p=>p.id==='FJ2810');
   const raycaster=new T.Raycaster(),pointer=new T.Vector2(),tap=new PointerTap(),worldBox=new T.Box3(),hitPoint=new T.Vector3();
   const down=(e:PointerEvent)=>{hover.hidden=true;tap.down(e.pointerId,e.clientX,e.clientY,e.pointerType==='touch'?12:5);};
-  const move=(e:PointerEvent)=>{tap.move(e.pointerId,e.clientX,e.clientY);if(e.buttons||amount<.5||e.pointerType==='touch'){hover.hidden=true;return;}const rect=el.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top,index=findTarget(x,y,12);hover.hidden=index<0;renderer.domElement.style.cursor=index<0?'grab':'pointer';if(index>=0){hover.textContent=atlas.parts[index].name;hover.style.left=`${Math.max(8,Math.min(x+14,el.clientWidth-260))}px`;hover.style.top=`${Math.max(8,Math.min(y+18,el.clientHeight-55))}px`;}};
+  const move=(e:PointerEvent)=>{tap.move(e.pointerId,e.clientX,e.clientY);if(e.buttons||amount<.5||e.pointerType==='touch'){hover.hidden=true;return;}const rect=el.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top,index=findTarget(x,y,12);hover.hidden=index<0;renderer.domElement.style.cursor=index<0?'grab':'pointer';if(index>=0){hover.textContent=partNames[atlas.parts[index].id];hover.style.left=`${Math.max(8,Math.min(x+14,el.clientWidth-260))}px`;hover.style.top=`${Math.max(8,Math.min(y+18,el.clientHeight-55))}px`;}};
   const cancel=(e:PointerEvent)=>tap.cancel(e.pointerId);
+  const focusBody = (point: T.Vector3) => {
+   const direction = camera.position.clone().sub(point).normalize();
+   // Keep a hand or foot in context on the first tap. A second tap can inspect a smaller area.
+   const distance = T.MathUtils.clamp(camera.position.distanceTo(point) * .6, .16, .78);
+   camera.clearViewOffset();
+   controls.target.copy(point);
+   camera.position.copy(point).addScaledVector(direction,distance);
+   controls.update();
+   inspectingBody = true;
+   dirty = true;
+  };
+  const labelAnchor = new T.Vector3();
+  let anchorIndex = -1;
+  function pickAnatomy() {
+   let distance = Infinity;
+   let picked: {index: number; point: T.Vector3} | null = null;
+   const hasSolid = atlas.parts.some((p,i) => p.system !== 'integumentary' && data[i*4+3] > .5);
+   for (const [i, mesh] of pickers.entries()) {
+    if (!mesh || data[i*4+3] < .5 || (hasSolid && atlas.parts[i].system === 'integumentary')) continue;
+    worldBox.copy(bounds[i]).translate(mesh.position);
+    if (!raycaster.ray.intersectBox(worldBox,hitPoint)) continue;
+    const hit = raycaster.intersectObject(mesh,false)[0];
+    if (hit && hit.distance < distance) {
+     distance = hit.distance;
+     picked = {index: i, point: hit.point};
+    }
+   }
+   return picked;
+  }
+  function placePartLabel() {
+   const label = partLabel.current;
+   if (!label || anchorIndex < 0) return;
+   projected.copy(labelAnchor).project(camera);
+   const inView = Math.abs(projected.x) < 1 && Math.abs(projected.y) < 1 && Math.abs(projected.z) < 1;
+   if (inView) {
+    pointer.set(projected.x, projected.y);
+    raycaster.setFromCamera(pointer, camera);
+   }
+   label.hidden = !inView || atlas.parts[anchorIndex].id !== label.dataset.part || pickAnatomy()?.index !== anchorIndex;
+   if (label.hidden) return;
+   const x = (projected.x + 1) * el.clientWidth / 2;
+   const y = (1 - projected.y) * el.clientHeight / 2;
+   const rightLimit = el.clientWidth - (y > el.clientHeight - 112 ? 66 : 6);
+   const onLeft = x + 12 + label.offsetWidth > rightLimit;
+   label.classList.toggle('on-left', onLeft);
+   label.style.left = (onLeft ? x - 12 - label.offsetWidth : x + 12) + 'px';
+   label.style.top = Math.max(2, Math.min(y - label.offsetHeight / 2, el.clientHeight - label.offsetHeight - 2)) + 'px';
+  }
   const up=(e:PointerEvent)=>{
    const validTap=tap.up(e.pointerId,e.clientX,e.clientY);if(!validTap||!ready)return;const rect=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-rect.left)/rect.width*2-1,-(e.clientY-rect.top)/rect.height*2+1);raycaster.setFromCamera(pointer,camera);
    if(amount<.002&&sim.current.pickMode!=='anatomy'){
+    const nameHit=names?.hit(e.clientX-rect.left,e.clientY-rect.top);
+    if(nameHit){pointSelect.current(nameHit.code,nameHit.side);return;}
     const skin=pickers[skinIndex];const skinHit=skin?raycaster.intersectObject(skin,false)[0]:undefined;
     if(sim.current.pickMode==='pain'){if(skinHit){const normal=(skinHit.face?.normal.clone()??new T.Vector3(0,0,1)).transformDirection(skin!.matrixWorld);if(normal.dot(raycaster.ray.direction)>0)normal.negate();surfaceSelect.current({position:skinHit.point.toArray() as [number,number,number],normal:normal.toArray() as [number,number,number],meshId:'FJ2810',faceIndex:skinHit.faceIndex});}return;}
-    if(sim.current.showPoints){const dotHit=raycaster.intersectObjects(teaching.markers.filter(m=>m.visible),false).find(h=>!skinHit||h.distance<=skinHit.distance+.025);if(dotHit){pointSelect.current(dotHit.object.userData.point,dotHit.object.userData.side);return;}}
+    if(sim.current.showPoints){
+     const hits=raycaster.intersectObjects(teaching.markers.filter(m=>m.visible),false);
+     const dot=hits.find(hit=>{
+      if(skinHit && hit.distance>skinHit.distance+.025)return false;
+      if(!studyMode || !skin)return true;
+      const {point,side}=hit.object.userData;
+      return visibleAcupoint(skin.geometry,camera.position,hit.object.position,teaching.resolvePoint(point,side).normal);
+     })?.object;
+     if(dot){pointSelect.current(dot.userData.point,dot.userData.side);return;}
+    }
+    if(studyMode && skinHit){
+     focusBody(skinHit.point);
+     if(sim.current.pointCode)bodyFocus.current?.();
+    }
     return;
    }
-   let nearest=Infinity,found=-1;const hasSolid=atlas.parts.some((p,i)=>p.system!=='integumentary'&&data[i*4+3]>.5);
-   pickers.forEach((mesh,i)=>{if(!mesh||data[i*4+3]<.5||(hasSolid&&atlas.parts[i].system==='integumentary'))return;worldBox.copy(bounds[i]).translate(mesh.position);if(!raycaster.ray.intersectBox(worldBox,hitPoint))return;const hits=raycaster.intersectObject(mesh,false);if(hits[0]&&hits[0].distance<nearest){nearest=hits[0].distance;found=i;}});
-   if(found<0&&amount>.45)found=findTarget(e.clientX-rect.left,e.clientY-rect.top,e.pointerType==='touch'?24:16);if(found>=0){hover.hidden=true;select.current(atlas.parts[found].id);}
+   const picked = pickAnatomy();
+   let found = picked?.index ?? -1;
+   if(found<0&&amount>.45)found=findTarget(e.clientX-rect.left,e.clientY-rect.top,e.pointerType==='touch'?24:16);
+   if(found>=0){
+    if(studyMode && amount===0 && picked){
+     labelAnchor.copy(picked.point);
+     anchorIndex = found;
+     focusBody(picked.point);
+    }
+    hover.hidden=true;
+    select.current(atlas.parts[found].id);
+   }
   };
   renderer.domElement.addEventListener('pointerdown',down);renderer.domElement.addEventListener('pointermove',move);renderer.domElement.addEventListener('pointerup',up);renderer.domElement.addEventListener('pointercancel',cancel);
   const toolInput=installSurfaceToolInput({canvas:renderer.domElement,handle:teaching.label,camera,controls,getSkin:()=>pickers[skinIndex],getSimulation:()=>sim.current,getState:()=>latest.current,isReady:()=>ready,getAmount:()=>amount,getTarget:teaching.getTarget,getDraggables:teaching.getDraggables,snapTarget:teaching.snapTarget,onDrag:(target,phase)=>toolDrag.current(target,phase),invalidate:()=>{dirty=true;}});
@@ -259,7 +386,7 @@ export default function AnatomyScene({ref,atlas,state,onSelect,onProgress,onErro
    }
    if(s.view!==lastView||s.reset!==lastReset){fit(s.view,amount);lastView=s.view;lastReset=s.reset;}
    if(moving&&!s.isolate)fit(amount>.5?'front':s.view,Math.max(0,(amount-.3)/.7));
-   const isolateKey=s.isolate?s.selected.join(',')+':'+s.reset+':'+s.inspectorOpen+':'+camera.aspect:'';
+   const isolateKey=s.isolate?s.selected.join(',')+':'+s.reset+':'+s.inspectorOpen:'';
    if(isolateKey!==lastIsolate||(s.isolate&&moving)){
     if(s.isolate){const box=new T.Box3();atlas.parts.forEach((p,i)=>{if(s.selected.includes(p.id))box.union(bounds[i].clone().translate(new T.Vector3(data[i*4],data[i*4+1],data[i*4+2])));});
      if(studyMode&&!box.isEmpty()){
@@ -279,6 +406,8 @@ export default function AnatomyScene({ref,atlas,state,onSelect,onProgress,onErro
      controls.target.copy(center);
      camera.position.copy(center).addScaledVector(direction,distance);
      controls.update();
+     fittedEye.copy(camera.position);
+     fittedTarget.copy(controls.target);
      dirty=true;
     }else if(!box.isEmpty()){const center=box.getCenter(new T.Vector3()),size=box.getSize(new T.Vector3());const w=el.clientWidth,h=el.clientHeight,mobile=w<768,landscape=w>h&&h<=600;let left=20,right=w-20,top=sim.current.studyOnly?28:mobile?175:110,bottom=h-(sim.current.studyOnly?28:170);if(s.inspectorOpen){if(landscape){right=w-335;top=100;bottom=h-125;}else if(mobile){const sheet=document.querySelector('.detail-sheet')?.getBoundingClientRect(),header=document.querySelector('.identity')?.getBoundingClientRect();top=(header?.bottom??94)+16;bottom=(sheet?.top??h*.58-139)-16;}else{right=w-370;left=w>1100?285:25;}}const availableWidth=Math.max(150,right-left),availableHeight=Math.max(40,bottom-top);camera.setViewOffset(w,h,w/2-(left+right)/2,h/2-(top+bottom)/2,w,h);const distance=Math.max(.07,Math.max(size.y*h/availableHeight,size.x*w/availableWidth/camera.aspect,size.z)/(2*Math.tan(T.MathUtils.degToRad(camera.fov/2)))*1.35);controls.maxDistance=Math.max(40,distance*2);controls.target.copy(center);const direction=s.view==='back'?new T.Vector3(0,.02,-1):s.view==='side'?new T.Vector3(1,.02,0):s.view==='front'?new T.Vector3(0,.02,1):new T.Vector3(.2,.1,1);camera.position.copy(center).add(direction.normalize().multiplyScalar(distance));controls.update();dirty=true;}
     }else if(lastIsolate){camera.clearViewOffset();fit(s.view,amount);}
@@ -286,7 +415,7 @@ export default function AnatomyScene({ref,atlas,state,onSelect,onProgress,onErro
    }
    controls.enableRotate=amount<.8;controls.mouseButtons.LEFT=amount<.8?T.MOUSE.ROTATE:T.MOUSE.PAN;controls.touches.ONE=amount<.8?T.TOUCH.ROTATE:T.TOUCH.PAN;markers.visible=amount>.75;controls.autoRotate=s.rotate&&!s.isolate&&amount<.4&&!toolInput.isDragging();controls.autoRotateSpeed=.65;if(!toolInput.isDragging())controls.update();if(controls.autoRotate)dirty=true;
    if(ready&&pickers[skinIndex]&&amount<.002)teaching.anchor(pickers[skinIndex]!);
-   if(teaching.focus(sim.current,camera,controls,amount))dirty=true;
+   if(teaching.focus(sim.current,camera,controls,amount)){inspectingBody=false;dirty=true;}
    // Hide the display plinth for plantar views, after both orbit and focus updates.
    const showStage=!studyMode&&amount<.5&&!s.isolate&&camera.position.y>.012;
    soleFill.visible=camera.position.y<=.012;
@@ -297,11 +426,19 @@ export default function AnatomyScene({ref,atlas,state,onSelect,onProgress,onErro
    overlayReady = ready;
    if(response){effect.target.value.fromArray(response.target.position);effect.normal.value.fromArray(response.target.normal);effect.deform.value=response.deform;effect.activity.value=response.activity;effect.mark.value=response.mark;effect.color.value.set(response.color);effect.tool.value=['needle','moxa','stone','finger','scraper','cup'].indexOf(sim.current.tool);effect.time.value=sim.current.elapsed;effect.tangent.value.set(1,0,0).applyQuaternion(teaching.root.children[1].quaternion);effect.bitangent.value.set(0,1,0).applyQuaternion(teaching.root.children[1].quaternion);}else {effect.deform.value=0;effect.activity.value=0;effect.mark.value=0;}
    if(lastSimulation!==sim.current||sim.current.running||response?.settling){dirty=true;lastSimulation=sim.current;}
-   if(dirty){renderer.render(scene,camera);targets=[];if(amount>.45){const hasSolid=atlas.parts.some((p,i)=>p.system!=='integumentary'&&data[i*4+3]>.5);atlas.parts.forEach((p,i)=>{if(data[i*4+3]<.5||(hasSolid&&p.system==='integumentary'))return;let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;for(let corner=0;corner<8;corner++){projected.set(p.bounds[(corner&1)?1:0][0]+data[i*4],p.bounds[(corner&2)?1:0][1]+data[i*4+1],p.bounds[(corner&4)?1:0][2]+data[i*4+2]).project(camera);const x=(projected.x+1)*el.clientWidth/2,y=(1-projected.y)*el.clientHeight/2;left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}projected.copy(centers[i]).add(new T.Vector3(data[i*4],data[i*4+1],data[i*4+2])).project(camera);if(projected.z< -1||projected.z>1)return;targets.push({index:i,x:(projected.x+1)*el.clientWidth/2,y:(1-projected.y)*el.clientHeight/2,left,right,top,bottom});});}dirty=false;}
+   if(dirty){
+    renderer.render(scene,camera);
+    placePartLabel();
+    names?.update(sim.current,camera,ready && amount<.002 ? pickers[skinIndex]?.geometry : undefined,el.clientWidth,el.clientHeight);
+    targets=[];if(amount>.45){const hasSolid=atlas.parts.some((p,i)=>p.system!=='integumentary'&&data[i*4+3]>.5);atlas.parts.forEach((p,i)=>{if(data[i*4+3]<.5||(hasSolid&&p.system==='integumentary'))return;let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity;for(let corner=0;corner<8;corner++){projected.set(p.bounds[(corner&1)?1:0][0]+data[i*4],p.bounds[(corner&2)?1:0][1]+data[i*4+1],p.bounds[(corner&4)?1:0][2]+data[i*4+2]).project(camera);const x=(projected.x+1)*el.clientWidth/2,y=(1-projected.y)*el.clientHeight/2;left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}projected.copy(centers[i]).add(new T.Vector3(data[i*4],data[i*4+1],data[i*4+2])).project(camera);if(projected.z< -1||projected.z>1)return;targets.push({index:i,x:(projected.x+1)*el.clientWidth/2,y:(1-projected.y)*el.clientHeight/2,left,right,top,bottom});});}dirty=false;}
 
   };animate();
   const contextLost=(e:Event)=>{e.preventDefault();onError('设备暂停了 3D 显示，请重新载入页面。');};renderer.domElement.addEventListener('webglcontextlost',contextLost);
-  return()=>{zoomAction.current=null;key.shadow.dispose();disposed=true;abort.abort();cancelAnimationFrame(frame);observer.disconnect();toolInput.dispose();teaching.dispose();controls.dispose();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());scene.traverse(o=>{if(o instanceof T.Mesh&&!geometries.includes(o.geometry)){o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m.dispose());}});env.dispose();partTexture.dispose();selectionTexture.dispose();markerGeometry.dispose();markerMaterial.dispose();hover.remove();teaching.label.remove();renderer.dispose();renderer.domElement.remove();};
+  return()=>{zoomAction.current=null;key.shadow.dispose();disposed=true;abort.abort();cancelAnimationFrame(frame);observer.disconnect();toolInput.dispose();names?.dispose();teaching.dispose();controls.dispose();geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());scene.traverse(o=>{if(o instanceof T.Mesh&&!geometries.includes(o.geometry)){o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];ms.forEach(m=>m.dispose());}});env.dispose();tissueGrain?.dispose();partTexture.dispose();selectionTexture.dispose();markerGeometry.dispose();markerMaterial.dispose();hover.remove();teaching.label.remove();renderer.dispose();renderer.domElement.remove();};
  },[atlas]);
- return <div className="scene" ref={host}/>;
+ return <div className="scene" ref={host}>
+  {selectedPart && <span ref={partLabel} className="anatomy-part-name" data-part={selectedPart.id} role="status" hidden>
+   {partNames[selectedPart.id]}
+  </span>}
+ </div>;
 }
