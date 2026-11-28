@@ -6,12 +6,14 @@ into meters/Y-up; normals become signed 16-bit and parts are grouped into chunks
 import sys,json,re,struct,math
 from pathlib import Path
 from array import array
+from anatomy_layers import expected_layers
 root=Path(__file__).resolve().parents[1]
 source=Path(sys.argv[1]); metadata=json.loads(Path(sys.argv[2]).read_text()); systemdata=json.loads(Path(sys.argv[3]).read_text()) if len(sys.argv)>3 else {}
 out=root/'public/models';out.mkdir(parents=True,exist_ok=True)
 # Accept the research map's element records or a direct id -> system mapping.
 systems=systemdata.get('systems',systemdata.get('mapping',systemdata.get('elements',systemdata.get('meshes',systemdata))))
 if isinstance(systems,list): systems={x['id']:x for x in systems}
+curated=expected_layers(metadata['concepts'])
 parts=[];chunks=[];blob=bytearray();chunk=0;total_triangles=0
 for element in metadata['elements']:
     mesh=source/(element['id']+'.obj')
@@ -37,6 +39,7 @@ for element in metadata['elements']:
     bounds=[[min(vertices[i::3]) for i in range(3)],[max(vertices[i::3]) for i in range(3)]]
     system=systems.get(element['id'],'connective')
     if isinstance(system,dict):system=system.get('system',system.get('category','connective'))
+    system=curated.get(element['id'],system)
     parts.append({'id':element['id'],'name':record.get('name',name),'conceptId':record.get('conceptId',element['conceptId']),'system':system,'chunk':chunk,'positions':po,'normals':no,'indices':io,'vertexCount':len(vertices)//3,'indexCount':len(indices),'bounds':bounds})
     total_triangles+=len(indices)//3
 (out/f'anatomy-{chunk}.bin').write_bytes(blob);chunks.append({'url':f'/models/anatomy-{chunk}.bin','bytes':len(blob)})

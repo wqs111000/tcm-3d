@@ -13,6 +13,8 @@ Adaptations: axes and units converted from millimeters/Z-up to meters/Y-up; tran
 
 Local learning edition: 33 shoulder and cervical meshes use the topology and normals from the official BodyParts3D 4.0 IS-A OBJ archive without the viewer's second simplification pass. The same axis and unit conversion and signed 16-bit normal storage apply. The subscapularis is grouped with muscle. The rest of the atlas, including the skin mesh used by the acupoint layer, retains its existing geometry. This change improves visual fidelity to the reference meshes. It does not establish clinical accuracy. See `scripts/restore-shoulder-detail.py` for the import.
 
+本地解剖图层使用 FMA 概念与构成网格清单归类。心腔、瓣膜、心壁和乳头肌归入心脏，冠状血管按动脉和静脉分别显示。感觉器官展示眼球、眼睑、泪器与外耳。口腔的牙齿与牙龈归入消化系统，鼻软骨与喉软骨归入呼吸系统。导入器与校验命令共用 `scripts/anatomy_layers.py` 中的归类规则。
+
 Source OBJ comments mention an older CC BY-SA 2.1 Japan license. The official current database license linked above supersedes that legacy text and explicitly permits redistribution and adaptation under CC BY 4.0.
 
 BodyParts3D represents an adult male reference anatomy based on TARO MRI and anatomical illustration refinements. It is not a complete model of every possible human anatomical structure or variation. This interface is educational and is not a clinical tool.

@@ -23,6 +23,8 @@
 
 上游起点：`1c38bf35c254a891200d3cedecfd57abebe83d8d`。原始项目说明见 [README-upstream.md](README-upstream.md)，模型处理与完整署名见 [ATTRIBUTION.md](public/ATTRIBUTION.md)。代码许可与人体数据许可分别适用。
 
+运行 `python3 scripts/anatomy_layers.py` 可核对容易混淆的图层归属。运行 `node scripts/validate-atlas.mjs` 可检查索引、全部结构的 FMA 映射及压缩包内容。归类依据见 [BodyParts3D 官方结构与组成表](https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html)。
+
 ## 当前边界
 
 **这是教学交互工程预览，尚未完成专业医学审校。**
